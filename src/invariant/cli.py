@@ -64,7 +64,8 @@ import invariant.checks.iam_policy_permissiveness_regression  # noqa: F401
 import invariant.checks.iam_privilege_escalation  # noqa: F401
 import invariant.checks.ast_unconstrained_operator_diff  # noqa: F401
 from invariant.build_manifest import build_manifest
-from invariant.checks.base import all_checks, Severity
+from invariant.checks.base import all_checks, CheckResult, Severity
+from invariant.policy_check import InconclusiveError
 from invariant.policy_dirs import SCANNED_SUBDIRS
 
 
@@ -208,7 +209,15 @@ def run(manifest_entries, only_checks=None, skip_checks=None):
                     f"SKIPPED {check_id} on {candidate_path} "
                     f"(no reference/baseline counterpart)")
                 continue
-            result = check.run(reference, candidate, candidate_path)
+            try:
+                result = check.run(reference, candidate, candidate_path)
+            except InconclusiveError as e:
+                result = CheckResult(
+                    check_id=check_id, passed=False, severity=check.severity,
+                    file_path=candidate_path,
+                    message=f"Inconclusive: Z3 could not prove or refute "
+                            f"this check ({e}). Not a pass.",
+                )
             results.append(result)
     return results
 
