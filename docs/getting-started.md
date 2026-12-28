@@ -35,6 +35,9 @@ tuple that the bundled baseline guardrail denies but your policy no longer
 does. Exit code is `1` whenever any check fails, so it's CI-friendly out of
 the box.
 
+If Z3 returns `unknown`, the check is reported as an `Inconclusive` failure,
+never as a pass: nothing was proved either way.
+
 Only files with a same-named counterpart in the bundled baseline catalog are
 checked. A custom SCP with no LZA-default analog has nothing to prove a
 baseline property against yet — `invariant scan` reports it (to stderr) as

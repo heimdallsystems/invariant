@@ -13,13 +13,13 @@ Two request-context models sharing one Z3 encoding:
 
 Every finding is surfaced as a concrete counterexample, not a vague warning.
 
-Requires: pip install z3-solver
+Requires: pip install "z3-solver>=5.5.0,<6"
 """
 import json
 import sys
 from dataclasses import dataclass
 from z3 import (
-    String, Bool, Solver, sat, InRe, Not, Or, And, Implies, Star, Concat, Re,
+    String, Bool, Solver, sat, unsat, InRe, Not, Or, And, Implies, Star, Concat, Re,
     Range, StringVal
 )
 
@@ -305,6 +305,23 @@ def policy_grants(policy: dict, ctx: RequestContext):
 # how, instead of the engine and the CLI each narrating the same finding
 # independently and out of sync with each other.
 # ---------------------------------------------------------------------------
+class InconclusiveError(Exception):
+    """Z3 returned `unknown`: the property is neither proved nor refuted."""
+
+
+def _solve(s):
+    """
+    Return a counterexample model, or None only when Z3 proves there isn't
+    one. `unknown` must not be folded into None: callers report None as PASS.
+    """
+    result = s.check()
+    if result == sat:
+        return s.model()
+    if result == unsat:
+        return None
+    raise InconclusiveError(s.reason_unknown())
+
+
 def find_permissiveness_regression(reference: dict, candidate: dict):
     ctx = RequestContext.fresh()
 
@@ -312,7 +329,7 @@ def find_permissiveness_regression(reference: dict, candidate: dict):
     s.add(policy_denies(reference, ctx))
     s.add(Not(policy_denies(candidate, ctx)))
 
-    return s.model() if s.check() == sat else None
+    return _solve(s)
 
 
 def _model_to_jsonable(m):
@@ -339,7 +356,7 @@ def find_grant_regression(reference: dict, candidate: dict):
     s.add(Not(policy_grants(reference, ctx)))
     s.add(policy_grants(candidate, ctx))
 
-    return s.model() if s.check() == sat else None
+    return _solve(s)
 
 
 # ---------------------------------------------------------------------------
@@ -391,8 +408,9 @@ def find_privilege_escalation(candidate: dict, actions=None):
         s.add(ctx.action == StringVal(action))
         s.add(policy_grants(candidate, ctx))
 
-        if s.check() == sat:
-            findings.append((action, s.model()))
+        model = _solve(s)
+        if model is not None:
+            findings.append((action, model))
     return findings
 
 

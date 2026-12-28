@@ -139,6 +139,9 @@ didn't (`INV_AWS_002`), or a known privilege-escalation primitive your IAM
 policy grants unconditionally (`INV_AWS_003`). Exit code is `1` whenever any
 check fails, so it's CI-friendly out of the box.
 
+If Z3 returns `unknown`, the check is reported as an `Inconclusive` failure,
+never as a pass: nothing was proved either way.
+
 Only files with a same-named counterpart in the bundled baseline catalog get
 `INV_AWS_001`/`002` (the relative checks) — a custom SCP or IAM policy with
 no LZA-default analog has nothing to prove *that* property against yet;
